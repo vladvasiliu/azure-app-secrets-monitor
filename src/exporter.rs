@@ -52,36 +52,6 @@ impl EncodeLabelValue for Outcome {
     }
 }
 
-/// A label value escaped for the OpenMetrics text format.
-///
-/// `prometheus_client` writes label values verbatim between the quotes it emits
-/// (see `LabelValueEncoder`), so a value containing `"`, `\` or a newline would
-/// produce malformed output. Azure app display names are free text, so they have
-/// to be escaped here. Revisit if `prometheus_client` ever escapes them itself,
-/// as that would double-escape.
-#[derive(Clone, Debug, Eq, Hash, PartialEq)]
-pub struct LabelValue(String);
-
-impl<T: Into<String>> From<T> for LabelValue {
-    fn from(value: T) -> Self {
-        Self(value.into())
-    }
-}
-
-impl EncodeLabelValue for LabelValue {
-    fn encode(&self, encoder: &mut LabelValueEncoder) -> std::result::Result<(), std::fmt::Error> {
-        for c in self.0.chars() {
-            match c {
-                '\\' => encoder.write_str(r"\\")?,
-                '"' => encoder.write_str("\\\"")?,
-                '\n' => encoder.write_str(r"\n")?,
-                _ => encoder.write_char(c)?,
-            }
-        }
-        Ok(())
-    }
-}
-
 /// A failed HTTP call to the service being scraped.
 ///
 /// Scrapers return it inside their `anyhow` error so that the status and
@@ -618,11 +588,12 @@ mod tests {
 
     /// Label values must be escaped per the OpenMetrics text format, otherwise an
     /// app whose Azure display name contains a quote breaks the whole scrape.
+    /// `prometheus_client` does this itself since 0.26; this pins that behaviour.
     #[test]
     fn escapes_label_values() {
         #[derive(Clone, Debug, Eq, Hash, PartialEq, EncodeLabelSet)]
         struct Labels {
-            name: LabelValue,
+            name: String,
         }
 
         for (raw, want) in [

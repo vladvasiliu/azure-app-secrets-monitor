@@ -10,7 +10,8 @@ use prometheus_client::metrics::gauge::Gauge;
 use prometheus_client::registry::{Registry, Unit};
 use reqwest::header::RETRY_AFTER;
 
-use crate::exporter::{LabelValue, PromScraper, UpstreamHttpError};
+use crate::exporter::{PromScraper, UpstreamHttpError};
+use oauth2_reqwest::ReqwestClient as Oauth2HttpClient;
 use reqwest::{Client as HttpClient, Response, StatusCode};
 use serde::Deserialize;
 use std::fmt::{Display, Formatter};
@@ -162,7 +163,7 @@ type AzureOauth2Client =
 
 pub struct AzureClientTokenProvider {
     oauth2_client: AzureOauth2Client,
-    oauth2_http_client: HttpClient,
+    oauth2_http_client: Oauth2HttpClient,
     token: RwLock<Option<Token>>,
 }
 
@@ -183,9 +184,11 @@ impl AzureClientTokenProvider {
 
         // The token endpoint must not follow redirects, so that the credentials
         // are never replayed against another host.
-        let oauth2_http_client = HttpClient::builder()
-            .redirect(reqwest::redirect::Policy::none())
-            .build()?;
+        let oauth2_http_client = Oauth2HttpClient::from(
+            HttpClient::builder()
+                .redirect(reqwest::redirect::Policy::none())
+                .build()?,
+        );
 
         Ok(Self {
             oauth2_client,
@@ -552,9 +555,9 @@ impl PromScraper for AzureGraphClient {
 
 #[derive(Clone, Debug, Hash, PartialEq, Eq, EncodeLabelSet)]
 struct CredentialLabels {
-    app_id: LabelValue,
-    app_name: LabelValue,
-    key_id: LabelValue,
+    app_id: String,
+    app_name: String,
+    key_id: String,
 }
 
 #[cfg(test)]
