@@ -1,4 +1,4 @@
-ARG RUST_VERSION="1.98.0"
+ARG RUST_VERSION="1.101.0"
 ARG DEBIAN_VERSION="trixie"
 # Must stay on the same Debian release as DEBIAN_VERSION, so that the glibc the
 # binary was linked against is present at runtime.
